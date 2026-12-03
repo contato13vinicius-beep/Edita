@@ -1,0 +1,2 @@
+numpy>=1.26
+# Requer FFmpeg + FFprobe no PATH (libx264, libx265, aac). A interface usa só a biblioteca padrão do Python.

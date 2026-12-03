@@ -1,0 +1,89 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cozy Dreamscape Studio</title><link rel="icon" href="/logo.svg">
+<style>
+:root{--bg:#0b0f14;--p:#121922;--p2:#18222d;--ln:#26333f;--t:#ecebe6;--m:#8d9aa6;--g:#e6b450;--g2:#ffd98a;--r:#e0584a;--ok:#5cc58a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#1b2433 0,var(--bg) 60%);color:var(--t);font:14px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:12px 22px;border-bottom:1px solid var(--ln);background:#0b0f14cc;position:sticky;top:0;z-index:5;backdrop-filter:blur(6px)}
+header img{width:34px}header h1{margin:0;font-size:18px;color:var(--g2);letter-spacing:.4px;font-weight:600}header small{color:var(--m)}
+nav{display:flex;gap:4px;margin-left:24px;flex-wrap:wrap}nav button{background:none;border:0;color:var(--m);padding:7px 12px;border-radius:7px;cursor:pointer;font:inherit}nav button.on{background:var(--p2);color:var(--g2);box-shadow:inset 0 -2px var(--g)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;padding:18px 22px;max-width:1500px;margin:auto}@media(max-width:1050px){main{grid-template-columns:1fr}}
+.card{background:var(--p);border:1px solid var(--ln);border-radius:12px;padding:16px 18px;margin-bottom:16px}.card h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--g)}
+.tab{display:none}.tab.on{display:block}
+label{display:block;color:var(--m);font-size:12px;margin-bottom:2px}
+input[type=text],input[type=number],select,textarea{width:100%;background:var(--p2);color:var(--t);border:1px solid var(--ln);border-radius:7px;padding:7px 9px;font:inherit}textarea{min-height:90px;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--g)}input[type=checkbox],input[type=radio]{accent-color:var(--g)}
+button.b{background:var(--p2);color:var(--t);border:1px solid var(--ln);border-radius:8px;padding:7px 13px;font:inherit;cursor:pointer}button.b:hover{border-color:var(--g)}
+button.gold{background:linear-gradient(180deg,#f2c466,#d9a136);color:#201603;border-color:#d9a136;font-weight:600}button:disabled{opacity:.4;cursor:not-allowed}button.red{border-color:var(--r);color:#ffb7ad}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.drop{border:2px dashed var(--ln);border-radius:12px;padding:26px;text-align:center;color:var(--m);cursor:pointer;transition:.15s}.drop.hov{border-color:var(--g);background:#e6b4500d;color:var(--g2)}
+video{width:100%;border-radius:10px;background:#000;max-height:420px}
+.kv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.kv div{background:var(--p2);border-radius:8px;padding:7px 10px}.kv b{display:block;color:var(--g2);font-size:15px;font-weight:600}.kv span{font-size:11px;color:var(--m)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{padding:6px 13px;border:1px solid var(--ln);border-radius:20px;background:var(--p2);cursor:pointer;color:var(--m)}.chip.on{background:var(--g);color:#201603;border-color:var(--g);font-weight:600}
+.pill{padding:2px 9px;border-radius:10px;font-size:12px}.ok{background:#5cc58a22;color:var(--ok)}.warn{background:#e6b45022;color:var(--g2)}.bad{background:#e0584a22;color:#ff9d92}
+.item{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #1d2935}.item .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hint{color:var(--m);font-size:12px}.bar{height:10px;background:#070a0e;border-radius:6px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c58b22,var(--g2));transition:width .4s}
+.qc{border:1px solid var(--ln);border-radius:10px;padding:10px;background:var(--p2);cursor:pointer}.qc.on{border-color:var(--g);box-shadow:0 0 0 1px var(--g) inset}.qc b{color:var(--g2)}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:13px}.stat span{color:var(--m)}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:20}.modal.on{display:flex}.modal>div{background:var(--p);border:1px solid var(--ln);border-radius:12px;padding:16px;width:520px;max-height:80vh;overflow:auto}
+.dir{padding:5px 8px;cursor:pointer;border-radius:6px}.dir:hover{background:var(--p2)}
+</style></head><body>
+<header><img src="/logo.svg"><div><h1>Cozy Dreamscape Studio</h1><small>Loops longos de vídeo · 100 % local · sem IA, sem nuvem</small></div>
+<nav id="nav"></nav></header>
+<main><div>
+<section class="tab card on" id="t-video"><h2>1 · Vídeo</h2>
+ <div class="drop" id="dz">🎞️ Arraste um vídeo MP4, MOV ou WebM aqui<br><span class="hint">ou clique para escolher · o original nunca é alterado</span></div><input type="file" id="fv" accept=".mp4,.mov,.webm,.m4v" hidden>
+ <div class="row" style="margin-top:8px"><input type="text" id="vpath" placeholder="…ou cole o caminho completo do vídeo (sem copiar o arquivo)" style="flex:1"><button class="b" id="vuse">Usar caminho</button></div>
+ <div id="vinfo" style="display:none;margin-top:12px"><video id="vplayer" controls loop muted></video><div class="kv" id="kv"></div><div id="an"></div></div></section>
+<section class="tab card" id="t-dur"><h2>2 · Duração e loop</h2>
+ <label>Duração do vídeo final</label><div class="chips" id="durs"></div>
+ <div class="row" id="cust" style="margin:8px 0;display:none"><div><label>Horas</label><input type="number" id="ch" min="0" value="1" style="width:90px"></div><div><label>Minutos</label><input type="number" id="cm" min="0" max="59" value="0" style="width:90px"></div></div>
+ <div class="g2" style="margin-top:14px"><div><label>Modo do loop</label><select id="lmode"><option value="auto">Automático (recomendado)</option><option value="direct">Repetição direta (sem recompressão)</option><option value="crossfade">Crossfade na emenda</option></select></div>
+ <div><label>Duração do crossfade <b id="vxf" style="color:var(--g2)"></b></label><input type="range" id="lxf" min="0.3" max="5" step="0.1" value="1.5"></div></div>
+ <p class="hint">Automático: se a emenda for perfeita, repete direto (sem perder qualidade). Se houver salto visível, aplica um crossfade curto <i>só na emenda</i> (nunca reproduz ao contrário, mantém a velocidade original). Crossfades longos em neve podem mostrar flocos duplicados por instantes — prefira durações curtas.</p>
+ <div class="row"><button class="b gold" id="bprevloop">▶ Prévia do loop (60 s)</button><span class="hint">usa as configurações atuais e a repetição direta — leva segundos</span></div>
+ <video id="lprev" controls loop style="display:none;margin-top:10px"></video></section>
+<section class="tab card" id="t-mus"><h2>3 · Música</h2>
+ <div class="drop" id="dzm">🎵 Arraste MP3, WAV, AAC ou FLAC (vários)</div><input type="file" id="fm" accept=".mp3,.wav,.aac,.flac,.m4a,.ogg" multiple hidden>
+ <div id="mlist" style="margin:8px 0"></div>
+ <div class="row"><label><input type="checkbox" id="nomusic"> Exportar sem música</label><label><input type="checkbox" id="shuf"> Ordem aleatória</label><label><input type="checkbox" id="norm" checked> Normalizar volume (−16 LUFS)</label><label><input type="checkbox" id="keepa"> Manter áudio original do vídeo</label></div>
+ <div class="g2" style="margin-top:8px"><div><label>Volume da música <b id="v1" style="color:var(--g2)"></b></label><input type="range" id="mdb" min="-24" max="6" value="-2"></div>
+ <div><label>Crossfade entre músicas <b id="v2" style="color:var(--g2)"></b></label><input type="range" id="mxf" min="0" max="20" value="6"></div>
+ <div><label>Fade-in inicial <b id="v3" style="color:var(--g2)"></b></label><input type="range" id="fin" min="0" max="30" value="3"></div>
+ <div><label>Fade-out final <b id="v4" style="color:var(--g2)"></b></label><input type="range" id="fout" min="0" max="60" value="6"></div></div>
+ <p class="hint">A playlist repete automaticamente até completar a duração. Sem músicas agora? Exporte sem música e refaça depois — a exportação leva minutos (repetição direta).</p></section>
+<section class="tab card" id="t-amb"><h2>4 · Sons ambientes</h2><p class="hint">Camada independente da música. Os sons abaixo são gerados proceduralmente (sem direitos autorais). Você pode adicionar os seus.</p>
+ <div id="alist"></div><div class="row" style="margin-top:8px"><button class="b" id="aadd">＋ Adicionar meu som (MP3/WAV…)</button></div><input type="file" id="fa" accept=".mp3,.wav,.aac,.flac,.m4a,.ogg" multiple hidden></section>
+<section class="tab card" id="t-exp"><h2>5 · Exportação</h2>
+ <div class="g3" id="qc"></div>
+ <div class="g2" style="margin-top:12px"><div><label>Resolução (nunca faz upscale)</label><select id="res"><option value="original">Original</option><option value="720">720p</option><option value="1080">1080p Full HD</option><option value="1440">1440p</option><option value="2160">2160p 4K</option></select></div>
+ <div><label>FPS (sem interpolação)</label><select id="fps"><option value="original">Original</option><option>24</option><option>25</option><option>30</option><option>60</option></select></div>
+ <div><label>Formato</label><select id="codec"><option value="h264">MP4 · H.264 (máxima compatibilidade)</option><option value="h265">MP4 · H.265 / HEVC (arquivo menor)</option></select></div>
+ <div><label>Aceleração por hardware</label><select id="hwp"><option value="auto">Automática (quando vantajoso)</option><option value="off">Desligada (só CPU)</option></select></div></div>
+ <div class="hint" id="hwinfo" style="margin:6px 0"></div>
+ <div class="row" style="margin-top:8px"><div style="flex:1"><label>Pasta de destino</label><input type="text" id="outdir"></div><div><label>&nbsp;</label><button class="b" id="browse">Procurar…</button></div></div>
+ <div style="margin-top:8px"><label>Nome do arquivo</label><input type="text" id="outname" value="Cozy_Dreamscape_Christmas_Village_1Hour.mp4"></div>
+ <div class="card" style="margin:12px 0 0;background:var(--p2)" id="plan"></div></section>
+<section class="tab card" id="t-yt"><h2>6 · YouTube (opcional · texto local, sem IA e sem publicar)</h2>
+ <div class="g2"><div><label>Tema / nome do vídeo</label><input type="text" id="ytheme" value="Christmas Village"></div><div><label>Canal</label><input type="text" id="ychan" value="Cozy Dreamscape"></div>
+ <div><label>Hashtags</label><input type="text" id="yhash"></div><div><label>Tags (separadas por vírgula)</label><input type="text" id="ytags"></div></div>
+ <details style="margin:10px 0"><summary class="hint" style="cursor:pointer">Modelos editáveis (variáveis: {theme} {duration} {channel} {chapters} {hashtags} {tags})</summary>
+ <label>Título</label><input type="text" id="tt"><label>Descrição</label><textarea id="td"></textarea><label>Tags</label><input type="text" id="tg"><button class="b" id="tsave" style="margin-top:6px">Salvar modelos</button></details>
+ <div class="row"><button class="b" id="ychap">Gerar capítulos da playlist</button><label><input type="checkbox" id="ycyc" checked> só o 1º ciclo da playlist</label><button class="b gold" id="ygen">Gerar textos</button></div>
+ <label style="margin-top:8px">Título</label><input type="text" id="ot"><label>Descrição (com capítulos)</label><textarea id="od" style="min-height:200px"></textarea><label>Tags</label><input type="text" id="og">
+ <div class="row" style="margin-top:8px"><button class="b gold" id="ysave">Salvar TXT na pasta de destino</button><span class="hint" id="ymsg"></span></div>
+ <h2 style="margin-top:18px">Thumbnail</h2><div class="row"><input type="range" id="thr" min="0" max="20" step="0.1" value="5" style="flex:1"><b id="thv" style="color:var(--g2)"></b><button class="b" id="thgo">Extrair frame</button></div><img id="thimg" style="width:100%;border-radius:10px;margin-top:8px;display:none"></section>
+<section class="tab card" id="t-proj"><h2>7 · Projetos, presets e histórico</h2>
+ <div class="row"><input type="text" id="pname" placeholder="Nome do projeto" style="flex:1"><button class="b gold" id="psave">Salvar</button><button class="b" id="psavenew">Salvar como novo</button></div><div id="plist" style="margin:8px 0"></div>
+ <div class="g2" style="margin-top:14px"><div><label>Presets de estilo</label><div class="row"><select id="presel" style="flex:1"></select><button class="b" id="preapply">Aplicar</button></div></div>
+ <div><label>Salvar configuração atual como preset</label><div class="row"><input type="text" id="prename" style="flex:1" placeholder="Nome"><button class="b" id="presave">Salvar</button></div></div></div>
+ <div style="margin-top:14px"><label>Playlists salvas</label><div class="row"><input type="text" id="plname" placeholder="Nome da playlist" style="flex:1"><button class="b" id="plsave">Salvar playlist atual</button></div><div id="pllist"></div></div>
+ <h2 style="margin-top:18px">Histórico de exportações</h2><div id="hist"></div></section>
+</div>
+<aside><div class="card" style="position:sticky;top:76px"><h2>Renderização</h2>
+ <div class="stat"><span>Duração</span><b id="sdur"></b><span>Tamanho estimado</span><b id="ssize"></b><span>Espaço livre</span><b id="sfree"></b><span>Método</span><b id="smeth"></b></div>
+ <div class="row" style="margin-top:12px"><button class="b gold" id="bexp" style="flex:1">▶ Exportar vídeo</button><button class="b red" id="bcancel" style="display:none">Cancelar</button></div>
+ <div id="jp" style="display:none;margin-top:12px"><div class="row" style="justify-content:space-between"><b id="jpct" style="font-size:22px;color:var(--g2)">0%</b><span class="hint" id="jst"></span></div><div class="bar"><i id="jbar"></i></div>
+ <div class="stat"><span>Decorrido</span><b id="jel">–</b><span>Restante</span><b id="jeta">–</b><span>Escrito</span><b id="jwr">–</b></div><div class="hint" id="jmsg" style="margin-top:6px"></div></div>
+ <div id="jres" style="margin-top:10px"></div><video id="rv" controls style="display:none;margin-top:10px"></video></div></aside></main>
+<div class="modal" id="modal"><div><h2 style="color:var(--g);margin:0 0 8px;font-size:13px;text-transform:uppercase">Escolher pasta de destino</h2><div class="hint" id="mpath"></div><div id="mdirs" style="margin:8px 0"></div><div class="row"><button class="b gold" id="mok">Usar esta pasta</button><button class="b" id="mx">Cancelar</button></div></div></div>
+<script src="/app.js"></script></body></html>
