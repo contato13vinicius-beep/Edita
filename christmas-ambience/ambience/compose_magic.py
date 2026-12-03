@@ -58,31 +58,33 @@ def make_music(seed=0):
         bass, ch = CH[PROG[b]]
         # cordas: acordes sobrepostos (ataque 1,3 s, cauda 2 s) → colchão contínuo sem "pulsar"
         for i, m in enumerate([ch[0] - 12, ch[1] - 12, ch[2] - 12, ch[3] - 12]):
-            mx.add(t0 - 0.9, strings(m, 4.0 + 0.9 + 0.5, 0.26, _r(b, i, 1)), pan=(-0.55, -0.15, 0.2, 0.55)[i], gain=0.9)
+            mx.add(t0 - 0.9, strings(m, 4.0 + 0.9 + 0.5, 0.30, _r(b, i, 1)), pan=(-0.55, -0.15, 0.2, 0.55)[i], gain=0.9)
         # piano: baixo + arpejo contínuo em colcheias (ritmo constante, sem pausas)
-        mx.add(t0, piano(bass + 12, 3.0, 0.5, _r(b, 0, 2)), pan=-0.3, gain=0.85)
+        mx.add(t0, piano(bass + 12, 3.0, 0.30, _r(b, 0, 2)), pan=-0.3, gain=0.85)
         pat = [ch[0] - 12, ch[2] - 12, ch[1] - 12, ch[3] - 12, ch[1] - 12, ch[2] - 12, ch[0], ch[2] - 12]
         for k, m in enumerate(pat):
-            mx.add(t0 + k * 0.5, piano(m, 0.9, 0.24 + 0.05 * (k % 2 == 0), _r(b, k, 3)), pan=-0.2 + 0.05 * k, gain=0.6)
+            mx.add(t0 + k * 0.5, piano(m, 0.9, 0.15 + 0.03 * (k % 2 == 0), _r(b, k, 3)), pan=-0.2 + 0.05 * k, gain=0.6)
         for j, (bt, d, m) in enumerate(MEL[b]):
-            mx.add(t0 + bt, piano(m, d * 0.98, 0.6 if bt == 0 else 0.5, _r(b, j, 4)), pan=0.1, gain=1.0)
+            mx.add(t0 + bt, piano(m, d * 0.98, 0.34 if bt == 0 else 0.28, _r(b, j, 4)), pan=0.1, gain=1.0)
         # harpa: pequenos glissandos ascendentes no tempo 3 (colorido, suave)
         for k, m in enumerate([ch[0], ch[1], ch[2], ch[3], ch[0] + 12]):
-            mx.add(t0 + 2.0 + k * 0.11, harp(m + 12 if k < 4 else m, 0.17, _r(b, k, 5)), pan=0.45 - 0.2 * k, gain=0.8)
+            mx.add(t0 + 2.0 + k * 0.11, harp(m + 12 if k < 4 else m, 0.10, _r(b, k, 5)), pan=0.45 - 0.2 * k, gain=0.8)
         # celesta: ecos agudos
         if b in (0, 2, 4):
-            mx.add(t0 + 1.5, celesta(ch[(b + 1) % 4] + 24, 1.0, 0.22, _r(b, 1, 6)), pan=0.6, gain=0.8)
-            mx.add(t0 + 3.5, celesta(ch[(b + 2) % 4] + 24, 1.0, 0.18, _r(b, 2, 6)), pan=-0.55, gain=0.8)
+            mx.add(t0 + 1.5, celesta(ch[(b + 1) % 4] + 24, 1.0, 0.12, _r(b, 1, 6)), pan=0.6, gain=0.8)
+            mx.add(t0 + 3.5, celesta(ch[(b + 2) % 4] + 24, 1.0, 0.09, _r(b, 2, 6)), pan=-0.55, gain=0.8)
         # sinos natalinos discretos
         if b == 0:
-            mx.add(t0 + 0.01, bell(77 + 24, 0.14, _r(b, 0, 7)), pan=-0.35, gain=0.8)
+            mx.add(t0 + 0.01, bell(77 + 24, 0.08, _r(b, 0, 7)), pan=-0.35, gain=0.8)
         if b == 2:
-            mx.add(t0 + 2.0, bell(81 + 24, 0.10, _r(b, 0, 8)), pan=0.4, gain=0.8)
+            mx.add(t0 + 2.0, bell(81 + 24, 0.06, _r(b, 0, 8)), pan=0.4, gain=0.8)
     # reverb com cauda longa → depois extrai o período do meio (já em regime estacionário)
     L, R = reverb(mx.L, mx.R, rt=3.0, wet=0.30)
     a, z = int((1.0 + LOOP_S) * SR), int((1.0 + 2 * LOOP_S) * SR)
     x = np.stack([L[a:z], R[a:z]], 1).astype(np.float32)
-    return _level(x)
+    sp = np.fft.rfft(x, axis=0); fr = np.fft.rfftfreq(len(x), 1 / SR)
+    x = np.fft.irfft(sp / (1 + (fr / 4200.0) ** 2)[:, None], len(x), axis=0).astype(np.float32)   # suaviza agudos
+    return _level(x, win_s=2.6, power=0.9)
 
 
 def _cconv(v, win):
@@ -161,11 +163,11 @@ def build(force=True):
     music = make_music()
     amb = make_ambience()
     # alvos: música −17 LUFS, ambiência −34 LUFS (≈ −17 dB abaixo) ; mix final ≈ −16 LUFS
-    music *= 10 ** ((-17.0 - _tmp_lufs(music)) / 20)
+    music *= 10 ** ((-19.0 - _tmp_lufs(music)) / 20)
     amb *= 10 ** ((-34.0 - _tmp_lufs(amb)) / 20)
     mix = music + amb
-    mix *= 10 ** ((-16.0 - _tmp_lufs(mix)) / 20)
-    k = 10 ** ((-16.0 - _tmp_lufs(music + amb)) / 20)      # mesmo ganho global para os stems
+    mix *= 10 ** ((-18.0 - _tmp_lufs(mix)) / 20)
+    k = 10 ** ((-18.0 - _tmp_lufs(music + amb)) / 20)      # mesmo ganho global para os stems
     music, amb = music * np.float32(k), amb * np.float32(k)
     peak = max(np.abs(music).max(), np.abs(amb).max(), np.abs(music + amb).max())
     if peak > 0.89:
