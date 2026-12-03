@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Christmas Ambience Studio</title>
+<style>
+:root{--bg:#0e1a22;--panel:#14252f;--panel2:#1a2f3b;--line:#274352;--txt:#e9eef0;--mut:#8fa7b3;--gold:#f2b84b;--gold2:#ffd98a;--red:#d9503f;--ok:#58c27d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#102632,#0e1a22)}
+header h1{font-size:18px;margin:0;color:var(--gold2);letter-spacing:.3px}
+header small{color:var(--mut)}
+main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(360px,1fr);gap:16px;padding:16px 20px}
+@media(max-width:1100px){main{grid-template-columns:1fr}}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+section.card h2{margin:0 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:1px;color:var(--gold)}
+label{display:block;color:var(--mut);font-size:12px}
+select,input[type=text],input[type=number]{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;width:100%}
+input[type=range]{width:100%;accent-color:var(--gold)}
+button{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:7px 12px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--gold)}
+button.primary{background:var(--gold);color:#241a05;border-color:var(--gold);font-weight:600}
+button.primary:disabled,button:disabled{opacity:.4;cursor:not-allowed}
+button.danger{border-color:var(--red);color:#ffb3a8}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+.sl{margin-bottom:6px}.sl .t{display:flex;justify-content:space-between;color:var(--txt);font-size:13px}.sl .t b{color:var(--gold2);font-weight:500}
+.stage{position:relative;background:#000;border-radius:8px;overflow:hidden;line-height:0}
+.stage img,.stage canvas{width:100%;display:block}
+.stage canvas{position:absolute;inset:0;cursor:crosshair}
+.tools{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.tools button{padding:4px 9px;font-size:12px}.tools button.on{background:var(--gold);color:#241a05;border-color:var(--gold)}
+.hint{color:var(--mut);font-size:12px}
+.aud{display:grid;grid-template-columns:auto 1fr 90px auto;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #1e3644}
+.aud .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aud audio{display:none}
+.job{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:var(--panel2)}
+.bar{height:8px;background:#0b141a;border-radius:5px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));width:0}
+.tag{font-size:11px;padding:1px 7px;border-radius:9px;background:#0b141a;color:var(--mut)}
+.tag.done{color:var(--ok)}.tag.error{color:var(--red)}.tag.running{color:var(--gold2)}
+video{width:100%;border-radius:8px;background:#000}
+.warn{color:#ffcf8a;font-size:12px}
+.pill{display:inline-block;background:#0b141a;border-radius:9px;padding:1px 8px;font-size:11px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎄 Christmas Ambience Studio</h1>
+  <small>Criador de vídeos ambientais natalinos · 4K · 30 fps · loop perfeito · 100 % local</small>
+</header>
+<main>
+<div>
+  <section class="card">
+    <h2>Cena</h2>
+    <div class="row">
+      <div style="flex:1;min-width:180px"><label>Imagem de fundo</label><select id="scene"></select></div>
+      <div><label>&nbsp;</label><button id="upImg">＋ Carregar nova imagem</button><input type="file" id="fImg" accept="image/*" hidden></div>
+      <div><label>&nbsp;</label><button id="btnStill" class="primary">Atualizar prévia (frame)</button></div>
+    </div>
+    <div class="tools" id="tools"></div>
+    <div class="stage" id="stage"><img id="bg"><canvas id="cv"></canvas></div>
+    <div class="row" style="margin-top:8px">
+      <button id="toggleEd">Mostrar prévia renderizada</button>
+      <button id="saveScene">Salvar marcações</button>
+      <span class="hint" id="edHint">Escolha uma ferramenta e clique/arraste sobre a imagem para marcar estrela, lanternas, chaminés, luzes e áreas de movimento.</span>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Vídeos gerados</h2>
+    <div id="jobs"></div>
+    <video id="player" controls style="display:none"></video>
+  </section>
+</div>
+<div>
+  <section class="card"><h2>Neve</h2><div id="gSnow"></div></section>
+  <section class="card"><h2>Iluminação</h2><div id="gLight"></div></section>
+  <section class="card"><h2>Efeitos e movimento</h2><div id="gFx"></div>
+    <label style="margin-top:6px"><input type="checkbox" id="cleanSky" checked> Remover flocos pintados do céu (a neve passa a ser 100 % animada)</label></section>
+  <section class="card">
+    <h2>Áudio</h2>
+    <div class="row"><b>Músicas</b><span class="hint">(ordem = ordem de reprodução)</span><span style="flex:1"></span><button id="upMusic">＋ MP3/WAV</button><input type="file" id="fMusic" accept="audio/*" multiple hidden></div>
+    <div id="musicList"></div>
+    <div class="grid2" style="margin-top:8px">
+      <div class="sl"><div class="t">Volume geral da música <b id="vMusicDb"></b></div><input type="range" id="musicDb" min="-24" max="6" step="1" value="-2"></div>
+      <div class="sl"><div class="t">Crossfade entre faixas <b id="vXf"></b></div><input type="range" id="xfade" min="0" max="20" step="1" value="6"></div>
+      <div class="sl"><div class="t">Fade-in inicial <b id="vFi"></b></div><input type="range" id="fadeIn" min="0" max="15" step="1" value="3"></div>
+      <div class="sl"><div class="t">Fade-out final <b id="vFo"></b></div><input type="range" id="fadeOut" min="0" max="30" step="1" value="6"></div>
+    </div>
+    <label><input type="checkbox" id="shuffle"> Embaralhar faixas</label>
+    <label><input type="checkbox" id="normalize" checked> Normalizar volume das faixas (música −16 LUFS · ambiências −26 LUFS) — os controles abaixo ficam relativos a esse nível</label>
+    <div class="row" style="margin-top:10px"><b>Efeitos sonoros ambientes</b><span style="flex:1"></span><button id="upAmb">＋ Arquivo</button><input type="file" id="fAmb" accept="audio/*" multiple hidden></div>
+    <div id="ambList"></div>
+  </section>
+  <section class="card">
+    <h2>Vídeo e exportação</h2>
+    <div class="grid2">
+      <div><label>Resolução</label><select id="res"><option value="3840x2160">4K · 3840×2160</option><option value="2560x1440">1440p</option><option value="1920x1080">1080p</option><option value="1280x720">720p</option></select></div>
+      <div><label>Duração do vídeo final</label><select id="dur"></select></div>
+      <div><label>Loop base (s) <span class="hint">renderizado 1×, repetido sem emendas</span></label><select id="loopS"><option>20</option><option>30</option><option selected>60</option><option>120</option></select></div>
+      <div><label>Bitrate de vídeo (Mbps)</label><input type="number" id="br" value="30" min="4" max="80"></div>
+      <div><label>Preset x264</label><select id="preset"><option>medium</option><option>slow</option><option>fast</option><option>veryfast</option></select></div>
+      <div><label>FPS · codec</label><input type="text" value="30 · H.264 (MP4)" disabled></div>
+    </div>
+    <div class="hint" id="est" style="margin:8px 0"></div>
+    <div class="row">
+      <button id="bPrev">Prévia rápida (6 s · 540p)</button>
+      <button id="bDemo" class="primary">▶ Gerar DEMO de 20 s (4K)</button>
+    </div>
+    <div class="row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+      <button id="bApprove" disabled>✔ Aprovar demo</button>
+      <button id="bFull" class="primary" disabled>Renderizar vídeo completo</button>
+      <span class="hint" id="apprHint">Gere e assista o demo para liberar a renderização completa.</span>
+    </div>
+  </section>
+</div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const SL={ // chave, rótulo, min, max, passo, grupo
+ snow:[["snow_intensity","Quantidade de neve",0,2.5,.05],["snow_speed","Velocidade da queda",.3,2,.05],["snow_size","Tamanho dos flocos",.5,2,.05],["snow_wind","Vento / balanço",0,2.5,.05],["snow_opacity","Opacidade",.3,1.5,.05]],
+ light:[["tree_lights","Luzes da árvore",0,2,.05],["star_glow","Brilho da estrela",0,2,.05],["lamp_glow","Lanternas oscilantes",0,2,.05],["window_flicker","Janelas (luz de vela)",0,2.5,.05],["glints","Brilhos dos enfeites",0,2,.05]],
+ fx:[["smoke","Fumaça das chaminés",0,2,.05],["decor_sway","Movimento dos enfeites",0,2.5,.05],["people_motion","Movimento de pessoas e cachorro",0,2.5,.05]]};
+let ST=null,S={},scene=null,sceneData=null,tool=null,showStill=false,approvedHash=null,lastDemo=null;
+const api=(u,b,m)=>fetch(u,b===undefined?{}:{method:m||'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
+function mkSliders(el,list){el.innerHTML="";list.forEach(([k,l,mi,ma,st])=>{const d=document.createElement('div');d.className='sl';
+ d.innerHTML=`<div class="t">${l}<b id="v_${k}"></b></div><input type="range" id="s_${k}" min="${mi}" max="${ma}" step="${st}">`;el.appendChild(d);
+ const i=d.querySelector('input');i.value=S[k];$('#v_'+k).textContent=Math.round(S[k]*100)+'%';
+ i.oninput=()=>{S[k]=+i.value;$('#v_'+k).textContent=Math.round(S[k]*100)+'%';save();refresh()}})}
+function save(){try{localStorage.setItem('cas_settings',JSON.stringify({S,aud:AUD,vid:vid()}))}catch(e){}}
+let AUD={music:[],amb:[]};
+function vid(){return{res:$('#res').value,dur:$('#dur').value,loop:$('#loopS').value,br:$('#br').value,preset:$('#preset').value}}
+function cfg(){const [w,h]=$('#res').value.split('x').map(Number);
+ const mus=AUD.music.filter(a=>a.on).map(a=>({path:a.path,gain_db:a.db}));
+ const amb=AUD.amb.filter(a=>a.on).map(a=>({path:a.path,gain_db:a.db}));
+ return{scene,settings:{...S,clean_sky_snow:$('#cleanSky').checked},video:{width:w,height:h,loop_seconds:+$('#loopS').value,bitrate_mbps:+$('#br').value,preset:$('#preset').value},
+  audio:{music:mus,ambience:amb,music_db:+$('#musicDb').value,xfade:+$('#xfade').value,shuffle:$('#shuffle').checked,normalize:$('#normalize').checked,fade_in:+$('#fadeIn').value,fade_out:+$('#fadeOut').value}}}
+function hsh(){const c=cfg();const o={scene:c.scene,s:c.settings,w:c.video.width,b:c.video.bitrate_mbps,a:c.audio};let s=JSON.stringify(o),h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return String(h)}
+function durSec(){const v=$('#dur').value;if(v==='custom'){const m=prompt('Duração em horas (ex.: 1.5)','1');return Math.max(1,Math.round(parseFloat(m||'1')*3600))}return +v}
+function refresh(){const c=cfg();const d=$('#dur').value==='custom'?3600:+$('#dur').value;
+ const gb=d*(c.video.bitrate_mbps*1e6+224e3)/8/1e9;const px=c.video.width*c.video.height;const fps=Math.max(.4,4.6*(3840*2160)/px*(ST?Math.min(1,ST.cpu/4):1));
+ const rt=(+$('#loopS').value*30)/fps/60;
+ $('#est').innerHTML=`Tamanho estimado do MP4: <b>${gb<1?(gb*1024).toFixed(0)+' MB':gb.toFixed(1)+' GB'}</b> · disco livre: ${ST?ST.free_gb+' GB':'?'} · render do loop de ${$('#loopS').value}s ≈ <b>${rt.toFixed(1)} min</b>`+(ST&&gb>ST.free_gb?` <span class="warn">⚠ espaço insuficiente</span>`:'');
+ const ok=approvedHash===hsh();$('#bFull').disabled=!ok;
+ $('#apprHint').textContent=ok?'Demo aprovado — render completo liberado.':(lastDemo&&lastDemo.hash===hsh()?'Assista ao demo e clique em “Aprovar demo”.':'Gere e assista o demo (com estas configurações) para liberar a renderização completa.');
+ $('#bApprove').disabled=!(lastDemo&&lastDemo.hash===hsh()&&!ok)}
+// ---------- áudio
+function renderAud(){for(const [k,el] of [['music','#musicList'],['amb','#ambList']]){const box=$(el);box.innerHTML='';
+ if(!AUD[k].length)box.innerHTML='<div class="hint">Nenhum arquivo. Use “＋” para adicionar.</div>';
+ AUD[k].forEach((a,i)=>{const d=document.createElement('div');d.className='aud';
+  d.innerHTML=`<input type="checkbox" ${a.on?'checked':''}><div class="n" title="${a.path}">${a.name}${a.builtin?' <span class="pill">gerada</span>':''}</div><input type="range" min="-24" max="12" step="1" value="${a.db}" title="${a.db} dB"><span><button title="ouvir">▶</button>${k==='music'?'<button title="subir">↑</button><button title="descer">↓</button>':''}</span><audio src="/audio/${encodeURIComponent(a.path)}"></audio>`;
+  const [cb,rg]=d.querySelectorAll('input');cb.onchange=()=>{a.on=cb.checked;save();refresh()};rg.oninput=()=>{a.db=+rg.value;rg.title=a.db+' dB';save()};
+  const bs=d.querySelectorAll('button'),au=d.querySelector('audio');bs[0].onclick=()=>{if(au.paused){document.querySelectorAll('audio').forEach(x=>x.pause());au.play();bs[0].textContent='⏸'}else{au.pause();bs[0].textContent='▶'}};au.onended=()=>bs[0].textContent='▶';
+  if(k==='music'){bs[1].onclick=()=>{if(i>0){[AUD.music[i-1],AUD.music[i]]=[AUD.music[i],AUD.music[i-1]];renderAud();save()}};bs[2].onclick=()=>{if(i<AUD.music.length-1){[AUD.music[i+1],AUD.music[i]]=[AUD.music[i],AUD.music[i+1]];renderAud();save()}}}
+  box.appendChild(d)})}}
+function mergeCatalog(cat){for(const it of cat){const k=it.kind==='music'?'music':'amb';if(!AUD[k].find(a=>a.path===it.path))AUD[k].push({path:it.path,name:it.name,builtin:it.builtin,on:it.builtin&&(k==='music'||/vento|lareira/.test(it.name)),db:0})}
+ AUD.music=AUD.music.filter(a=>cat.find(c=>c.path===a.path));AUD.amb=AUD.amb.filter(a=>cat.find(c=>c.path===a.path))}
+async function upAudio(files,kind){for(const f of files){await fetch(`/api/upload/audio?kind=${kind}&name=${encodeURIComponent(f.name)}`,{method:'POST',body:f})}
+ const st=await api('/api/state');mergeCatalog(st.audio);for(const f of files){const a=[...AUD[kind==='music'?'music':'amb']].reverse().find(x=>x.name.startsWith(f.name.slice(0,8).replace(/[^\w]/g,'_'))||x.name===f.name);if(a)a.on=true}renderAud();save();refresh()}
+// ---------- editor de cena
+const TOOLS=[["star","★ Estrela","pt"],["lampL","Lanterna grande","pt"],["lampS","Lanterna pequena","pt"],["chim","Chaminé (fumaça)","pt"],["glint","Brilho de enfeite","pt"],["light","Região de luzes","rc"],["person","Pessoa","rc"],["bow","Laço/enfeite","rc"],["wreath","Coroa","rc"],["tail","Rabo","rc"],["head","Cabeça","rc"],["del","🗑 Apagar","del"]];
+const COL={star:'#ffd54a',lamp:'#ff9d3c',chim:'#9ad',glint:'#fff',light:'#ffe28a',person:'#5fd0a0',bow:'#ff6b6b',wreath:'#ff6bd0',tail:'#c9a',head:'#c9a'};
+function mkTools(){const t=$('#tools');t.innerHTML='';TOOLS.forEach(([k,l])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{tool=tool===k?null:k;[...t.children].forEach(x=>x.classList.remove('on'));if(tool)b.classList.add('on')};t.appendChild(b)})}
+function cvRect(){const cv=$('#cv');const im=$('#bg');cv.width=im.naturalWidth||1672;cv.height=im.naturalHeight||941}
+function draw(){const cv=$('#cv'),g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);if(!sceneData||showStill)return;const k=cv.width/ (sceneData.ref_size[0]);const lw=Math.max(1.5,cv.width/700);g.lineWidth=lw;
+ const pt=(x,y,r,c)=>{g.strokeStyle=c;g.beginPath();g.arc(x*k,y*k,Math.max(r*k,4),0,7);g.stroke()};
+ const rc=(b,c)=>{g.strokeStyle=c;g.strokeRect(b[0]*k,b[1]*k,(b[2]-b[0])*k,(b[3]-b[1])*k)};
+ if(sceneData.star)pt(sceneData.star.x,sceneData.star.y,sceneData.star.r,COL.star);
+ (sceneData.lamps||[]).forEach(l=>pt(l.x,l.y,l.r,COL.lamp));(sceneData.chimneys||[]).forEach(c=>pt(c.x,c.y,5,COL.chim));(sceneData.glints||[]).forEach(c=>pt(c.x,c.y,6,COL.glint));
+ (sceneData.light_regions||[]).forEach(b=>rc(b,COL.light));(sceneData.sway||[]).forEach(s=>rc(s.box,COL[s.kind]||'#fff'))}
+function evPos(e){const cv=$('#cv'),r=cv.getBoundingClientRect();const k=sceneData.ref_size[0]/r.width;return[(e.clientX-r.left)*k,(e.clientY-r.top)*k]}
+let drag=null;
+function initCanvas(){const cv=$('#cv');cv.onmousedown=e=>{if(!tool||!sceneData)return;drag=evPos(e);if(TOOLS.find(t=>t[0]===tool)[2]==='pt'){addPt(drag);drag=null}};
+ cv.onmouseup=e=>{if(!drag)return;const p=evPos(e);const T=TOOLS.find(t=>t[0]===tool);const b=[Math.min(drag[0],p[0]),Math.min(drag[1],p[1]),Math.max(drag[0],p[0]),Math.max(drag[1],p[1])].map(Math.round);drag=null;
+  if(T[2]==='del'){delNear(p);return}if(b[2]-b[0]<4||b[3]-b[1]<4)return;addRc(b)};
+ cv.onclick=e=>{if(tool==='del'){delNear(evPos(e))}}}
+function addPt(p){const s=sceneData.ref_size[0]/1672;const x=Math.round(p[0]),y=Math.round(p[1]);
+ if(tool==='star')sceneData.star={x,y,r:Math.round(46*s)};else if(tool==='lampL')(sceneData.lamps=sceneData.lamps||[]).push({x,y,r:Math.round(38*s)});else if(tool==='lampS')(sceneData.lamps=sceneData.lamps||[]).push({x,y,r:Math.round(15*s)});
+ else if(tool==='chim')(sceneData.chimneys=sceneData.chimneys||[]).push({x,y});else if(tool==='glint')(sceneData.glints=sceneData.glints||[]).push({x,y});draw()}
+function addRc(b){if(tool==='light')(sceneData.light_regions=sceneData.light_regions||[]).push(b);
+ else{const o={kind:tool,box:b};if(tool==='tail')o.pivot=[Math.round((b[0]+b[2])/2),b[3]-2];if(tool==='head')o.pivot=[b[0]+4,b[3]-2];(sceneData.sway=sceneData.sway||[]).push(o)}draw()}
+function delNear(p){let best=[1e9,null];const d=(x,y)=>Math.hypot(x-p[0],y-p[1]);const c=(dist,fn)=>{if(dist<best[0])best=[dist,fn]};
+ if(sceneData.star)c(d(sceneData.star.x,sceneData.star.y),()=>sceneData.star=null);
+ for(const k of ['lamps','chimneys','glints'])(sceneData[k]||[]).forEach((o,i)=>c(d(o.x,o.y),()=>sceneData[k].splice(i,1)));
+ (sceneData.light_regions||[]).forEach((b,i)=>{if(p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3])c(30,()=>sceneData.light_regions.splice(i,1))});
+ (sceneData.sway||[]).forEach((s,i)=>{const b=s.box;if(p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3])c(20+(b[2]-b[0])/10,()=>sceneData.sway.splice(i,1))});
+ if(best[1]&&best[0]<60){best[1]();draw()}}
+async function loadScene(id){scene=id;sceneData=await api('/api/scene/'+id);const im=$('#bg');showStill=false;$('#toggleEd').textContent='Mostrar prévia renderizada';im.onload=()=>{cvRect();draw()};im.src='/scene-image/'+id+'?'+Date.now();
+ const n=(sceneData.chimneys||[]).length+(sceneData.sway||[]).length;$('#edHint').textContent=(sceneData.star||n)?`Marcações: ${n} regiões/pontos. Use “Apagar” para remover.`:'Cena sem marcações: neve e luzes automáticas funcionam; marque estrela, lanternas, chaminés e áreas de movimento para ativar os demais efeitos.'}
+// ---------- jobs
+async function pollJobs(){const js=await api('/api/jobs');const box=$('#jobs');box.innerHTML=js.length?'':'<div class="hint">Nenhum vídeo gerado nesta sessão.</div>';
+ js.forEach(j=>{const d=document.createElement('div');d.className='job';const lbl={preview:'Prévia',demo:'Demo 20 s',full:'Vídeo completo'}[j.mode];
+  d.innerHTML=`<div class="row"><b>${lbl}</b><span class="tag ${j.status}">${j.status==='running'?j.stage:j.status}</span><span class="hint" style="flex:1">${j.error||j.msg||''}</span>${j.status==='running'?'<button class="danger">Cancelar</button>':''}${j.output?`<button data-a="play">Assistir</button><a href="${j.output}?dl=1"><button>Baixar</button></a>`:''}</div><div class="bar"><i style="width:${(j.status==='done'?1:j.pct)*100}%"></i></div>`;
+  const b=d.querySelector('.danger');if(b)b.onclick=()=>api('/api/jobs/'+j.id+'/cancel',{});
+  const p=d.querySelector('[data-a=play]');if(p)p.onclick=()=>play(j.output);
+  box.appendChild(d);
+  if(j.mode==='demo'&&j.status==='done'&&(!lastDemo||lastDemo.id!==j.id)){lastDemo={id:j.id,hash:j.hash0||hsh()};}
+  if(j.status==='done'&&!seen.has(j.id)){seen.add(j.id);if(j.mode!=='full')play(j.output);if(j.mode==='demo'){lastDemo={id:j.id,hash:demoHash[j.id]||hsh()};refresh()}}});
+ }
+const seen=new Set(),demoHash={};
+function play(u){const v=$('#player');v.style.display='block';v.src=u;v.scrollIntoView({behavior:'smooth',block:'nearest'});v.play().catch(()=>{})}
+async function start(mode){const c=cfg();if(!c.audio.music.length&&!c.audio.ambience.length&&mode!=='preview'&&!confirm('Nenhum áudio selecionado. Gerar vídeo sem som?'))return;
+ if(mode==='full'){c.duration_seconds=durSec();c.name='video_natal_'+Math.round(c.duration_seconds/60)+'min'}
+ const r=await api('/api/jobs',{mode,cfg:c});if(r.error){alert(r.error);return}if(mode==='demo')demoHash[r.id]=hsh();setTimeout(pollJobs,300)}
+// ---------- init
+(async function(){
+ ST=await api('/api/state');
+ try{const sv=JSON.parse(localStorage.getItem('cas_settings')||'null');S={...ST.defaults,...(sv?sv.S:{})};if(sv&&sv.aud)AUD=sv.aud;if(sv&&sv.vid){for(const [k,id] of [['res','#res'],['loop','#loopS'],['br','#br'],['preset','#preset']])if(sv.vid[k])$(id).value=sv.vid[k]}}catch(e){S={...ST.defaults}}
+ if(!Object.keys(S).length)S={...ST.defaults};
+ mkSliders($('#gSnow'),SL.snow);mkSliders($('#gLight'),SL.light);mkSliders($('#gFx'),SL.fx);
+ const du=$('#dur');[["10 segundos",10],["1 hora",3600],["2 horas",7200],["3 horas",10800],["8 horas",28800],["Personalizada…","custom"]].forEach(([l,v])=>du.add(new Option(l,v)));du.value=3600;
+ mergeCatalog(ST.audio);renderAud();
+ const sc=$('#scene');ST.scenes.forEach(s=>sc.add(new Option(s.name,s.id)));
+ sc.onchange=()=>{loadScene(sc.value);refresh()};await loadScene(ST.scenes[0].id);
+ mkTools();initCanvas();
+ for(const [id,v,fmt] of [['musicDb','vMusicDb',x=>x+' dB'],['xfade','vXf',x=>x+' s'],['fadeIn','vFi',x=>x+' s'],['fadeOut','vFo',x=>x+' s']]){const e=$('#'+id);const f=()=>$('#'+v).textContent=fmt(e.value);e.oninput=()=>{f();refresh()};f()}
+ ['res','dur','loopS','br','preset','cleanSky','shuffle','normalize'].forEach(id=>$('#'+id).onchange=()=>{save();refresh()});
+ $('#upImg').onclick=()=>$('#fImg').click();
+ $('#fImg').onchange=async e=>{const f=e.target.files[0];if(!f)return;const r=await fetch('/api/upload/scene?name='+encodeURIComponent(f.name),{method:'POST',body:f}).then(r=>r.json());if(r.error){alert(r.error);return}
+  const st=await api('/api/state');ST=st;sc.innerHTML='';st.scenes.forEach(s=>sc.add(new Option(s.name,s.id)));sc.value=r.id;await loadScene(r.id);refresh()};
+ $('#upMusic').onclick=()=>$('#fMusic').click();$('#fMusic').onchange=e=>upAudio([...e.target.files],'music');
+ $('#upAmb').onclick=()=>$('#fAmb').click();$('#fAmb').onchange=e=>upAudio([...e.target.files],'ambience');
+ $('#saveScene').onclick=async()=>{const r=await api('/api/scene/'+scene,sceneData);alert(r.ok?'Marcações salvas.':r.error)};
+ $('#toggleEd').onclick=()=>{showStill=!showStill;if(showStill){$('#toggleEd').textContent='Voltar ao editor';doStill()}else{$('#toggleEd').textContent='Mostrar prévia renderizada';$('#bg').src='/scene-image/'+scene+'?'+Date.now();draw()}};
+ $('#btnStill').onclick=()=>{showStill=true;$('#toggleEd').textContent='Voltar ao editor';doStill()};
+ async function doStill(){$('#edHint').textContent='Renderizando frame de prévia…';await api('/api/scene/'+scene,sceneData);const r=await api('/api/still',{scene,settings:{...S,clean_sky_snow:$('#cleanSky').checked},t:3.0,width:1280});if(r.error){alert(r.error);return}$('#bg').src=r.url;draw();$('#edHint').textContent='Frame renderizado (t = 3 s) com as configurações atuais.'}
+ $('#bPrev').onclick=()=>start('preview');$('#bDemo').onclick=()=>start('demo');$('#bFull').onclick=()=>start('full');
+ $('#bApprove').onclick=()=>{approvedHash=lastDemo.hash;try{localStorage.setItem('cas_appr',approvedHash)}catch(e){}refresh()};
+ try{approvedHash=localStorage.getItem('cas_appr')}catch(e){}
+ refresh();pollJobs();setInterval(pollJobs,1500);
+})();
+</script>
+</body>
+</html>

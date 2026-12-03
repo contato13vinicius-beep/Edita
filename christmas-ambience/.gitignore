@@ -1,0 +1,7 @@
+output/
+cache/
+library/
+assets/audio/
+.cache/
+__pycache__/
+*.pyc
