@@ -482,7 +482,7 @@ class Sway:
             m = (smoothstep(np.minimum(xx, w - 1 - xx) / feather) * smoothstep(np.minimum(yy, h - 1 - yy) / feather))
             mask = Image.fromarray((m * 255).astype(np.uint8), "L")
             if kind == "walker":
-                per = c.rng(40 + len(self.reg)).uniform(0.95, 1.2)           # um passo duplo ≈ 1 s
+                per = c.rng(40 + len(self.reg)).uniform(1.15, 1.45)          # passo lento (~1,3 s por ciclo de 2 passos)
             else:
               per = {"person": rng.uniform(3.6, 6.2), "bow": rng.uniform(3.0, 5.0), "wreath": rng.uniform(4.0, 6.5),
                    "tail": rng.uniform(0.9, 1.3), "head": rng.uniform(4.0, 6.0), "flag": rng.uniform(2.0, 3.0)}[kind]
@@ -503,7 +503,7 @@ class Sway:
         w, h, mg = r["w"], r["h"], r["mg"]
         phi = TAU * (r["cyc"] * t / c.L + r["ph"])
         amp = r["amp"] * r["scale"] * c.S.get("walk_motion", 1.0)
-        A, Bb, D = 0.011 * h * amp, 0.0075 * h * amp, 0.013 * h * amp
+        A, Bb, D = 0.016 * h * amp, 0.012 * h * amp, 0.030 * h * amp
         Wp, Hp = w + 2 * mg, h + 2 * mg
         cols, rows = 6, 12
         xs = np.round(np.linspace(0, Wp, cols + 1)).astype(int)
