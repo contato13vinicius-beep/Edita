@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 
 from .scene import Scene, load_scene, prepare_base
-from .effects import Ctx, Snow, TreeLights, Windows, Star, Glints, Lamps, Smoke, Sway, DogTail
+from .effects import Ctx, Snow, TreeLights, Windows, Star, Glints, Lamps, Smoke, Sway, DogTail, EyeChase, Glows
 
 DEFAULTS = {
     # neve
@@ -51,6 +51,9 @@ class Engine:
         for lp in self.scene.data.get("lamps", []):
             x, y = mapper.pt(lp["x"], lp["y"]); r = mapper.length(lp["r"]) * 1.6
             excl.append((max(0, int(x - r)), max(0, int(y - r * 1.3)), min(self.W, int(x + r)), min(self.H, int(y + r * 1.3))))
+        for b in self.scene.data.get("window_exclude", []):
+            x0, y0, x1, y1 = mapper.box(b); excl.append((max(0, int(x0)), max(0, int(y0)), min(self.W, int(x1)), min(self.H, int(y1))))
+        self.eye, self.glows = EyeChase(c), Glows(c)
         self.windows = Windows(c, excl)
         self.star = star
         self.glints = Glints(c)
@@ -70,6 +73,8 @@ class Engine:
         self.windows.apply(arr, t)
         self.lights.apply(arr, t)
         self.lamps.apply(arr, t)
+        self.eye.apply(arr, t)
+        self.glows.apply(arr, t)
         self.star.apply(arr, t)
         self.glints.apply(arr, t)
         img = Image.fromarray(arr)

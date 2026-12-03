@@ -482,7 +482,7 @@ class Sway:
             m = (smoothstep(np.minimum(xx, w - 1 - xx) / feather) * smoothstep(np.minimum(yy, h - 1 - yy) / feather))
             mask = Image.fromarray((m * 255).astype(np.uint8), "L")
             per = {"person": rng.uniform(3.6, 6.2), "bow": rng.uniform(3.0, 5.0), "wreath": rng.uniform(4.0, 6.5),
-                   "tail": rng.uniform(0.9, 1.3), "head": rng.uniform(4.0, 6.0)}[kind]
+                   "tail": rng.uniform(0.9, 1.3), "head": rng.uniform(4.0, 6.0), "flag": rng.uniform(2.0, 3.0)}[kind]
             piv = None
             if "pivot" in s:
                 px, py = c.mapper.pt(*s["pivot"])
@@ -504,6 +504,9 @@ class Sway:
                 eps = 0.0012 * r["amp"] * r["scale"] * sn2
                 e = 1.0 / (1.0 + eps)
                 coef = (1, dx / h, -dx, 0, e, h * (1 - e))                  # pivô na base
+            elif k == "flag":
+                dy = 0.035 * w * r["amp"] * (0.7 * sn + 0.3 * sn2)         # a ponta livre ondula, o mastro fica
+                coef = (1, 0, 0, dy / w, 1, 0)
             elif k == "wreath":
                 dx = 0.0045 * h * r["amp"] * sn
                 coef = (1, dx / h * -1, 0, 0, 1, 0)                       # pivô no topo
@@ -615,3 +618,63 @@ class DogTail:
         warped = self.sprite.transform((w, h), Image.MESH, mesh, resample=Image.BICUBIC)
         out = Image.alpha_composite(self.clean.convert("RGBA"), warped).convert("RGB")
         img.paste(out, self.box[:2])
+
+
+# ------------------------------------------------------------------------------- LONDON EYE (luzes em ciranda)
+class EyeChase:
+    """Pulsos de luz percorrem o aro rosa da roda-gigante (sensação de rotação sem mover pixels da pintura).
+    Um passo de lâmpada por loop → o frame final é idêntico ao inicial."""
+
+    def __init__(self, c: Ctx):
+        self.c, self.ok = c, False
+        e = c.scene.get("eye")
+        self.amp = float(c.S.get("tree_lights", 1.0))
+        if not e or self.amp <= 0:
+            return
+        cx, cy = c.mapper.pt(e["cx"], e["cy"]); R = c.mapper.length(e["r"])
+        x0, y0 = int(max(0, cx - R * 1.15)), int(max(0, cy - R * 1.15)); x1, y1 = int(min(c.W, cx + R * 1.15)), int(min(c.H, cy + R * 1.15))
+        reg = c.base[y0:y1, x0:x1].astype(np.float32)
+        yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+        rad = np.hypot(xx - cx, yy - cy)
+        ring = ((rad > R * 0.80) & (rad < R * 1.09))
+        pink = np.clip((reg[..., 0] - reg[..., 1] - 45) / 45, 0, 1) * np.clip((reg[..., 0] - 120) / 60, 0, 1)
+        w = pink * ring
+        self.idx = np.nonzero(w > 0.05)
+        self.w = w[self.idx][:, None]
+        self.phi = np.arctan2(yy - cy, xx - cx)[self.idx]
+        self.n = int(e.get("n", 40)); self.box = (x0, y0, x1, y1)
+        self.ok = len(self.w) > 50
+
+    def apply(self, arr, t):
+        if not self.ok:
+            return
+        L = self.c.L
+        x0, y0, x1, y1 = self.box
+        reg = arr[y0:y1, x0:x1]
+        wave = 0.5 + 0.5 * np.cos(self.n * self.phi - TAU * t / L)
+        v = reg[self.idx].astype(np.float32)
+        gain = 1.0 + 0.34 * self.amp * (wave[:, None] - 0.4) * self.w
+        add = 46.0 * self.amp * (wave[:, None] ** 2) * self.w * np.array([1.0, 0.72, 0.8], np.float32)
+        reg[self.idx] = _clipu8(v * gain + add)
+
+
+# ------------------------------------------------------------------------------- FARÓIS (halo que respira)
+class Glows:
+    def __init__(self, c: Ctx):
+        self.c, self.items = c, []
+        self.amp = float(c.S.get("lamp_flicker", 1.0))
+        rng = c.rng(21)
+        for g in c.scene.get("glows", []):
+            x, y = c.mapper.pt(g["x"], g["y"]); r = int(c.mapper.length(g["r"]) * 1.7)
+            yy, xx = np.mgrid[-r:r + 1, -int(r):int(r) + 1].astype(np.float32)
+            d = np.hypot(xx, yy / 1.25) / r
+            spr = np.exp(-(d / 0.42) ** 2) * np.clip(1 - d, 0, 1)
+            self.items.append((int(x), int(y), r, spr, cycles(c.L, rng.uniform(6, 9)), rng.random()))
+
+    def apply(self, arr, t):
+        for x, y, r, spr, cy, ph in self.items:
+            if x - r < 0 or y - r < 0 or x + r + 1 > self.c.W or y + r + 1 > self.c.H:
+                continue
+            a = 0.85 + 0.15 * math.sin(TAU * (cy * t / self.c.L + ph))
+            reg = arr[y - r:y + r + 1, x - r:x + r + 1]
+            reg[:] = _clipu8(reg.astype(np.float32) + (spr * a * 52 * self.amp)[..., None] * np.array([1.0, .92, .74], np.float32))
