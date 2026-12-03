@@ -465,10 +465,10 @@ class Sway:
         u = c.u
         for s in c.scene.get("sway", []):
             kind = s["kind"]
-            amp = self.a_people if kind in ("person", "tail", "head", "walker") else self.a_decor
+            amp = self.a_people if kind in ("person", "tail", "head", "walker", "arm") else self.a_decor
             if amp <= 0:
                 continue
-            pad = max(6, int(10 * u))
+            pad = max(6, int(c.mapper.length(s["pad_ref"]) if "pad_ref" in s else 10 * u))
             x0, y0, x1, y1 = c.box(s["box"], pad)
             if x1 - x0 < 8 or y1 - y0 < 8:
                 continue
@@ -481,11 +481,15 @@ class Sway:
             yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
             m = (smoothstep(np.minimum(xx, w - 1 - xx) / feather) * smoothstep(np.minimum(yy, h - 1 - yy) / feather))
             mask = Image.fromarray((m * 255).astype(np.uint8), "L")
-            if kind == "walker":
+            if kind == "float":
+                per = c.L
+            elif kind in ("flag", "arm"):
+                per = c.rng(50 + len(self.reg)).uniform(*((2.0, 3.0) if kind == "flag" else (5.0, 7.0)))
+            elif kind == "walker":
                 per = c.rng(40 + len(self.reg)).uniform(1.15, 1.45)          # passo lento (~1,3 s por ciclo de 2 passos)
             else:
               per = {"person": rng.uniform(3.6, 6.2), "bow": rng.uniform(3.0, 5.0), "wreath": rng.uniform(4.0, 6.5),
-                   "tail": rng.uniform(0.9, 1.3), "head": rng.uniform(4.0, 6.0), "flag": rng.uniform(2.0, 3.0)}[kind]
+                   "tail": rng.uniform(0.9, 1.3), "head": rng.uniform(4.0, 6.0)}[kind]
             piv = None
             if "pivot" in s:
                 px, py = c.mapper.pt(*s["pivot"])
@@ -493,7 +497,8 @@ class Sway:
             ph_ = rng.random()               # mantém a sequência aleatória original (fases dos demais intactas)
             if kind == "tail":
                 continue                      # o rabo usa DogTail (sprite com transparência)
-            self.reg.append(dict(kind=kind, mg=mg, box=(x0, y0, x1, y1), crop=crop, mask=mask, w=w, h=h, amp=amp, piv=piv,
+            fl = (c.mapper.length(s.get("ax", 0)), c.mapper.length(s.get("ay", 0))) if kind == "float" else None
+            self.reg.append(dict(kind=kind, fl=fl, mg=mg, box=(x0, y0, x1, y1), crop=crop, mask=mask, w=w, h=h, amp=amp, piv=piv,
                                  cyc=cycles(c.L, per), ph=ph_, scale=s.get("scale", 1.0)))
 
     def _walk(self, img, r, t):
@@ -543,6 +548,15 @@ class Sway:
                 eps = 0.0012 * r["amp"] * r["scale"] * sn2
                 e = 1.0 / (1.0 + eps)
                 coef = (1, dx / h, -dx, 0, e, h * (1 - e))                  # pivô na base
+            elif k == "float":
+                ph_ = TAU * (r["cyc"] * t / c.L + r["ph"])
+                ax, ay = r["fl"]
+                dx = ax * math.cos(ph_) ; dy = ay * math.sin(ph_) + 0.45 * ay * math.sin(TAU * (3 * r["cyc"] * t / c.L + 2 * r["ph"]))
+                coef = (1, 0, -dx, 0, 1, -dy)
+            elif k == "arm":
+                th = math.radians(2.6 * r["amp"] * (0.85 * sn + 0.15 * sn2)); cs, sn_ = math.cos(th), math.sin(th)
+                px, py = r["piv"]
+                coef = (cs, sn_, px - cs * px - sn_ * py, -sn_, cs, py + sn_ * px - cs * py)
             elif k == "flag":
                 dy = 0.035 * w * r["amp"] * (0.7 * sn + 0.3 * sn2)         # a ponta livre ondula, o mastro fica
                 coef = (1, 0, 0, dy / w, 1, 0)
@@ -717,3 +731,115 @@ class Glows:
             a = 0.85 + 0.15 * math.sin(TAU * (cy * t / self.c.L + ph))
             reg = arr[y - r:y + r + 1, x - r:x + r + 1]
             reg[:] = _clipu8(reg.astype(np.float32) + (spr * a * 52 * self.amp)[..., None] * col)
+
+
+# ------------------------------------------------------------------------------- RIO (ondulações + reflexos)
+class Water:
+    """Ondulação horizontal por linha (como brisa na água): deslocamentos sub-pixel periódicos, mais fortes perto da margem."""
+
+    def __init__(self, c: Ctx):
+        self.c, self.ok = c, False
+        wd = c.scene.get("water")
+        self.amp = float(c.S.get("water", 1.0))
+        if not wd or self.amp <= 0:
+            return
+        x0, y0, x1, y1 = c.box(wd["box"])
+        h, w = y1 - y0, x1 - x0
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        f = max(4.0, 7 * c.u * 2.3)
+        wgt = smoothstep(np.minimum(yy, h - 1 - yy) / f) * smoothstep(np.minimum(xx, w - 1 - xx) / f)
+        for e in wd.get("exclude", []):
+            ex0, ey0, ex1, ey1 = c.mapper.box(e)
+            m = np.ones((h, w), np.float32)
+            m[max(0, int(ey0) - y0):max(0, int(ey1) - y0), max(0, int(ex0) - x0):max(0, int(ex1) - x0)] = 0
+            wgt = wgt * gblur(m, 6 * c.u * 2.3)
+        self.box, self.w, self.h, self.wgt = (x0, y0, x1, y1), w, h, wgt.astype(np.float32)
+        self.yy, self.xx = yy, xx
+        self.lam = c.mapper.length(13.0)
+        self.ok = True
+
+    def apply(self, arr, t):
+        if not self.ok:
+            return
+        c = self.c
+        x0, y0, x1, y1 = self.box
+        reg = arr[y0:y1, x0:x1]
+        ramp = 0.45 + 0.55 * self.yy / self.h
+        A = c.mapper.length(1.5) * self.amp * ramp
+        ph = TAU * (4 * t / c.L)
+        dx = A * (np.sin(TAU * self.yy / self.lam - ph + 0.7 * np.sin(TAU * self.xx / (self.lam * 14) + ph / 4)) +
+                  0.5 * np.sin(TAU * self.yy / (self.lam * 0.43) + 2 * ph + self.xx / (self.lam * 6))) * self.wgt
+        xs = np.clip(self.xx + dx, 0, self.w - 1.001)
+        xi = np.floor(xs).astype(np.int32)
+        fr = (xs - xi)[..., None]
+        rows = np.arange(self.h)[:, None]
+        out = reg[rows, xi] * (1 - fr) + reg[rows, xi + 1] * fr
+        reg[:] = np.clip(out, 0, 255).astype(np.uint8)
+
+
+# ------------------------------------------------------------------------------- RASTRO DOURADO DO TRENÓ
+class SleighTrail:
+    """Partículas douradas percorrem o rastro e somem suavemente (alpha = sin²(πu) → nasce e morre invisível: loop perfeito)."""
+
+    def __init__(self, c: Ctx):
+        self.c, self.ok = c, False
+        sl = c.scene.get("sleigh")
+        self.amp = float(c.S.get("sparkle", 1.0))
+        if not sl or self.amp <= 0:
+            return
+        P = np.array([c.mapper.pt(*p) for p in sl["trail"]], np.float64)
+        seg = np.hypot(*np.diff(P, axis=0).T); cum = np.r_[0, np.cumsum(seg)]
+        self.P, self.cum, self.tot = P, cum, cum[-1]
+        rng = c.rng(31)
+        n = 70
+        self.u0 = rng.random(n); self.ph = rng.random(n); self.sz = rng.uniform(0.7, 1.5, n)
+        self.wob = rng.uniform(-1, 1, n); self.tw = rng.integers(2, 6, n)
+        R = max(4, int(c.mapper.length(4.5)))
+        yy, xx = np.mgrid[-R:R + 1, -R:R + 1].astype(np.float32)
+        d = np.hypot(xx, yy) / R
+        self.spr = (np.exp(-(d / 0.38) ** 2) * np.clip(1 - d, 0, 1)).astype(np.float32); self.R = R
+        self.ok = True
+
+    def apply(self, arr, t):
+        if not self.ok:
+            return
+        c, R = self.c, self.R
+        col = np.array([1.0, 0.82, 0.45], np.float32)
+        for i in range(len(self.u0)):
+            u = (self.u0[i] + t / c.L) % 1.0
+            s = u * self.tot
+            k = min(np.searchsorted(self.cum, s, side="right") - 1, len(self.P) - 2)
+            f = (s - self.cum[k]) / max(self.cum[k + 1] - self.cum[k], 1e-6)
+            p = self.P[k] * (1 - f) + self.P[k + 1] * f
+            tg = self.P[k + 1] - self.P[k]; nrm = np.array([-tg[1], tg[0]]) / (np.hypot(*tg) + 1e-6)
+            p = p + nrm * self.wob[i] * c.mapper.length(5.0) * math.sin(TAU * (2 * u + self.ph[i]))
+            a = math.sin(math.pi * u) ** 2 * (0.65 + 0.35 * math.sin(TAU * (self.tw[i] * t / c.L + self.ph[i])))
+            x, y = int(p[0]), int(p[1])
+            if x - R < 0 or y - R < 0 or x + R + 1 > c.W or y + R + 1 > c.H:
+                continue
+            reg = arr[y - R:y + R + 1, x - R:x + R + 1]
+            reg[:] = _clipu8(reg.astype(np.float32) + (self.spr * (a * 170 * self.amp * self.sz[i]))[..., None] * col)
+
+
+# ------------------------------------------------------------------------------- ESTRELAS DO CÉU
+class SkyStars:
+    def __init__(self, c: Ctx):
+        self.c, self.items = c, []
+        self.amp = float(c.S.get("sparkle", 1.0))
+        rng = c.rng(32)
+        R = max(3, int(c.mapper.length(3.2)))
+        yy, xx = np.mgrid[-R:R + 1, -R:R + 1].astype(np.float32)
+        d = np.hypot(xx, yy) / R
+        self.spr = (np.exp(-(d / 0.34) ** 2) * np.clip(1 - d, 0, 1)).astype(np.float32); self.R = R
+        for s in c.scene.get("sky_stars", []):
+            x, y = c.mapper.pt(s["x"], s["y"])
+            self.items.append((int(x), int(y), int(rng.integers(2, 5)), rng.random(), rng.uniform(0.5, 1.0)))
+
+    def apply(self, arr, t):
+        c, R = self.c, self.R
+        for x, y, cy, ph, sz in self.items:
+            if x - R < 0 or y - R < 0 or x + R + 1 > c.W or y + R + 1 > c.H:
+                continue
+            a = math.sin(math.pi * ((cy * t / c.L + ph) % 1.0)) ** 2
+            reg = arr[y - R:y + R + 1, x - R:x + R + 1]
+            reg[:] = _clipu8(reg.astype(np.float32) + (self.spr * a * 105 * self.amp * sz)[..., None] * np.array([0.8, 0.88, 1.0], np.float32))
