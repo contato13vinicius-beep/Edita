@@ -24,11 +24,11 @@ OUT = ASSETS / "magico"
 CH = {"F": (29, [57, 60, 65, 69]), "Am7": (33, [57, 60, 64, 67]), "Bbmaj7": (34, [58, 62, 65, 69]),
       "Gm7": (31, [58, 62, 65, 67]), "C": (36, [55, 60, 64, 67])}
 PROG = ["F", "Am7", "Bbmaj7", "Gm7", "C"]
-MEL = [[(0, 1, 77), (1, 1, 81), (2, 2, 84)],
-       [(0, 1.5, 84), (1.5, .5, 81), (2, 2, 76)],
-       [(0, 2, 86), (2, 1, 84), (3, 1, 82)],
-       [(0, 1.5, 79), (1.5, .5, 82), (2, 2, 81)],
-       [(0, 2, 79), (2, 1, 81), (3, 1, 76)]]      # termina em Mi → resolve no Fá do compasso 1
+MEL = [[(0, 2, 65), (2, 2, 69)],
+       [(0, 3, 72), (3, 1, 69)],
+       [(0, 2, 74), (2, 2, 72)],
+       [(0, 2, 70), (2, 2, 69)],
+       [(0, 2, 67), (2, 2, 64)]]      # melodia grave e lenta; termina em Mi → resolve no Fá do compasso 1
 
 
 def harp(m, vel, rng):
@@ -61,29 +61,29 @@ def make_music(seed=0):
             mx.add(t0 - 0.9, strings(m, 4.0 + 0.9 + 0.5, 0.30, _r(b, i, 1)), pan=(-0.55, -0.15, 0.2, 0.55)[i], gain=0.9)
         # piano: baixo + arpejo contínuo em colcheias (ritmo constante, sem pausas)
         mx.add(t0, piano(bass + 12, 3.0, 0.30, _r(b, 0, 2)), pan=-0.3, gain=0.85)
-        pat = [ch[0] - 12, ch[2] - 12, ch[1] - 12, ch[3] - 12, ch[1] - 12, ch[2] - 12, ch[0], ch[2] - 12]
+        pat = [ch[0] - 12, ch[2] - 12, ch[1] - 12, ch[2] - 12]
         for k, m in enumerate(pat):
-            mx.add(t0 + k * 0.5, piano(m, 0.9, 0.15 + 0.03 * (k % 2 == 0), _r(b, k, 3)), pan=-0.2 + 0.05 * k, gain=0.6)
+            mx.add(t0 + k * 1.0 + 0.02, piano(m, 1.6, 0.13, _r(b, k, 3)), pan=-0.2 + 0.1 * k, gain=0.6)
         for j, (bt, d, m) in enumerate(MEL[b]):
             mx.add(t0 + bt, piano(m, d * 0.98, 0.34 if bt == 0 else 0.28, _r(b, j, 4)), pan=0.1, gain=1.0)
-        # harpa: pequenos glissandos ascendentes no tempo 3 (colorido, suave)
-        for k, m in enumerate([ch[0], ch[1], ch[2], ch[3], ch[0] + 12]):
-            mx.add(t0 + 2.0 + k * 0.11, harp(m + 12 if k < 4 else m, 0.10, _r(b, k, 5)), pan=0.45 - 0.2 * k, gain=0.8)
-        # celesta: ecos agudos
+        # harpa: poucos arpejos lentos e graves
         if b in (0, 2, 4):
-            mx.add(t0 + 1.5, celesta(ch[(b + 1) % 4] + 24, 1.0, 0.12, _r(b, 1, 6)), pan=0.6, gain=0.8)
-            mx.add(t0 + 3.5, celesta(ch[(b + 2) % 4] + 24, 1.0, 0.09, _r(b, 2, 6)), pan=-0.55, gain=0.8)
+            for k, m in enumerate([ch[0], ch[1], ch[2]]):
+                mx.add(t0 + 2.0 + k * 0.22, harp(m, 0.09, _r(b, k, 5)), pan=0.35 - 0.3 * k, gain=0.8)
+        # celesta: ecos agudos
+        if b in (1, 3):
+            mx.add(t0 + 1.5, celesta(ch[(b + 1) % 4] + 12, 1.0, 0.09, _r(b, 1, 6)), pan=0.6, gain=0.8)
         # sinos natalinos discretos
         if b == 0:
-            mx.add(t0 + 0.01, bell(77 + 24, 0.08, _r(b, 0, 7)), pan=-0.35, gain=0.8)
+            mx.add(t0 + 0.01, bell(77 + 12, 0.06, _r(b, 0, 7)), pan=-0.35, gain=0.8)
         if b == 2:
-            mx.add(t0 + 2.0, bell(81 + 24, 0.06, _r(b, 0, 8)), pan=0.4, gain=0.8)
+            mx.add(t0 + 2.0, bell(81 + 12, 0.045, _r(b, 0, 8)), pan=0.4, gain=0.8)
     # reverb com cauda longa → depois extrai o período do meio (já em regime estacionário)
     L, R = reverb(mx.L, mx.R, rt=3.0, wet=0.30)
     a, z = int((1.0 + LOOP_S) * SR), int((1.0 + 2 * LOOP_S) * SR)
     x = np.stack([L[a:z], R[a:z]], 1).astype(np.float32)
     sp = np.fft.rfft(x, axis=0); fr = np.fft.rfftfreq(len(x), 1 / SR)
-    x = np.fft.irfft(sp / (1 + (fr / 4200.0) ** 2)[:, None], len(x), axis=0).astype(np.float32)   # suaviza agudos
+    x = np.fft.irfft(sp / (1 + (fr / 2400.0) ** 2)[:, None], len(x), axis=0).astype(np.float32)   # suaviza agudos
     return _level(x, win_s=2.6, power=0.9)
 
 
