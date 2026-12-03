@@ -473,7 +473,10 @@ class Sway:
             if x1 - x0 < 8 or y1 - y0 < 8:
                 continue
             w, h = x1 - x0, y1 - y0
-            crop = base_img.crop((x0, y0, x1, y1))
+            mg = max(8, int(16 * u))
+            big = np.pad(c.base[max(0, y0 - mg):y1 + mg, max(0, x0 - mg):x1 + mg],
+                         ((max(0, mg - y0), max(0, y1 + mg - c.H)), (max(0, mg - x0), max(0, x1 + mg - c.W)), (0, 0)), mode="edge")
+            crop = Image.fromarray(big)       # recorte + margem replicada: rotações/cisalhamentos nunca puxam preto
             feather = pad * 0.95
             yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
             m = (smoothstep(np.minimum(xx, w - 1 - xx) / feather) * smoothstep(np.minimum(yy, h - 1 - yy) / feather))
@@ -484,8 +487,11 @@ class Sway:
             if "pivot" in s:
                 px, py = c.mapper.pt(*s["pivot"])
                 piv = (px - x0, py - y0)
-            self.reg.append(dict(kind=kind, box=(x0, y0, x1, y1), crop=crop, mask=mask, w=w, h=h, amp=amp, piv=piv,
-                                 cyc=cycles(c.L, per), ph=rng.random(), scale=s.get("scale", 1.0)))
+            ph_ = rng.random()               # mantém a sequência aleatória original (fases dos demais intactas)
+            if kind == "tail":
+                continue                      # o rabo usa DogTail (sprite com transparência)
+            self.reg.append(dict(kind=kind, mg=mg, box=(x0, y0, x1, y1), crop=crop, mask=mask, w=w, h=h, amp=amp, piv=piv,
+                                 cyc=cycles(c.L, per), ph=ph_, scale=s.get("scale", 1.0)))
 
     def apply(self, img: Image.Image, t: float):
         c = self.c
@@ -509,5 +515,103 @@ class Sway:
                 coef = (cs, sn_, px - cs * px - sn_ * py, -sn_, cs, py + sn_ * px - cs * py)
             else:
                 continue
-            warped = r["crop"].transform((w, h), Image.AFFINE, coef, resample=Image.BICUBIC)
+            m = r["mg"]
+            a, b, cc, d, e, f = coef          # coeficientes do recorte → recorte com margem
+            coef = (a, b, cc - a * m - b * m + m, d, e, f - d * m - e * m + m)
+            warped = r["crop"].transform((w + 2 * m, h + 2 * m), Image.AFFINE, coef, resample=Image.BICUBIC).crop((m, m, m + w, m + h))
             img.paste(warped, r["box"][:2], r["mask"])
+
+
+# ------------------------------------------------------------------------------- RABO DO CACHORRO
+class DogTail:
+    """Segmenta o rabo por cor, reconstrói a neve que fica atrás dele (textura original) e o balança como sprite RGBA
+    com dobra progressiva (a ponta se move mais que a base). Fora do sprite nada é girado → sem fundo preto/recortes."""
+
+    def __init__(self, c: Ctx):
+        self.c, self.ok = c, False
+        self.amp = float(c.S.get("people_motion", 1.0))
+        item = next((s for s in c.scene.get("sway", []) if s["kind"] == "tail"), None)
+        if not item or self.amp <= 0:
+            return
+        u = c.u
+        x0, y0, x1, y1 = c.box(item["box"], pad=int(16 * u) + 4)
+        px, py = c.mapper.pt(*item["pivot"])
+        self.box, self.piv = (x0, y0, x1, y1), (px - x0, py - y0)
+        reg = c.base[y0:y1, x0:x1].astype(np.float32)
+        h, w = reg.shape[:2]
+        sat = (reg.max(2) - reg.min(2)) / np.maximum(reg.max(2), 1)
+        lum = reg @ LUMA
+        R_, G_, B_ = reg[..., 0], reg[..., 1], reg[..., 2]
+        orange = np.clip((sat - 0.42) / 0.12, 0, 1) * (R_ > G_ * 1.12) * (G_ > B_ * 1.15) * (lum > 90)
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        win = (xx < self.piv[0] + 4 * u) & (yy < self.piv[1] + 2 * u)
+        cand = (orange > 0.5) & win
+        seed = cand & (np.hypot(xx - self.piv[0], yy - self.piv[1]) < 12 * u)
+        comp = seed.copy()                                   # componente conexa do rabo (dilatação restrita)
+        for _ in range(int(120 * u)):
+            nb = comp.copy()
+            nb[1:] |= comp[:-1]; nb[:-1] |= comp[1:]; nb[:, 1:] |= comp[:, :-1]; nb[:, :-1] |= comp[:, 1:]
+            nb &= cand
+            if nb.sum() == comp.sum():
+                break
+            comp = nb
+        cm = Image.fromarray((comp * 255).astype(np.uint8))
+        cm = cm.filter(ImageFilter.MaxFilter(int(4 * u) | 1)).filter(ImageFilter.MinFilter(int(4 * u) | 1))   # fecha buracos/sombras internas
+        core = cm.filter(ImageFilter.MaxFilter(3))
+        dog = np.asarray(core.filter(ImageFilter.GaussianBlur(0.8 * u)), np.float32) / 255
+        dog = np.clip(dog * 1.25, 0, 1) * (orange * 0 + 1)
+        alpha = dog * smoothstep((self.piv[1] + 2 * u - yy) / (4 * u + 1)) * smoothstep((self.piv[0] + 4 * u - xx) / (3 * u + 1))
+        self.alpha = alpha
+        # --- fundo limpo: neve reconstruída (preenchimento por convolução normalizada + granulação da própria neve)
+        blob = np.asarray(Image.fromarray((comp * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(int(9 * u) | 1))
+                          .filter(ImageFilter.MinFilter(int(5 * u) | 1)), np.float32) / 255      # fecha o entalhe escuro do rabo
+        alpha_h = np.maximum(alpha, blob * (yy < self.piv[1] + 4 * u))
+        hole = np.asarray(Image.fromarray((np.clip(alpha_h * 3, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(int(2.2 * u) | 1)), np.float32) / 255
+        hole_s = np.clip(gblur(hole, 0.9 * u + 0.3) * 1.1, 0, 1)
+        known = 1 - np.clip(np.asarray(Image.fromarray((hole * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(int(9 * u) | 1)), np.float32) / 255 + (1 - smoothstep((self.piv[1] - yy) / (2 * u + 1))), 0, 1)
+        sig = 6 * u
+        low = gblur(reg * known[..., None], sig) / np.maximum(gblur(known, sig), 1e-3)[..., None]
+        k = known > 0.99
+        hp = (reg - gblur(reg, 2.2 * u))[k]
+        rng = c.rng(9)
+        noise = gblur(rng.normal(size=(h, w)).astype(np.float32), 0.9 * u + 0.2)
+        noise *= (hp.std(0).mean() if hp.size else 2.0) / max(noise.std(), 1e-6)
+        fill = low + noise[..., None] * 0.4
+        clean = reg * (1 - hole_s[..., None]) + fill * hole_s[..., None]
+        self.clean = Image.fromarray(np.clip(clean, 0, 255).astype(np.uint8))
+        sp = np.dstack([reg, alpha * 255]).clip(0, 255).astype(np.uint8)
+        self.sprite = Image.fromarray(sp, "RGBA")
+        ys, xs = np.nonzero(alpha > 0.3)
+        self.R = float(np.hypot(xs - self.piv[0], ys - self.piv[1]).max()) if len(xs) else 1.0
+        ng = 9
+        self.gx = np.linspace(0, w, ng + 1)
+        self.gy = np.linspace(0, h, ng + 1)
+        self.cyc = cycles(c.L, 1.5)
+        self.ph = c.rng(10).random(3)
+        self.ok = len(xs) > 20
+
+    def _src(self, x, y, th0):
+        dx, dy = x - self.piv[0], y - self.piv[1]
+        r = math.hypot(dx, dy)
+        g = min(1.0, r / self.R) ** 1.15
+        th = th0 * g
+        cs, sn = math.cos(th), math.sin(th)
+        return self.piv[0] + cs * dx + sn * dy, self.piv[1] - sn * dx + cs * dy
+
+    def apply(self, img: Image.Image, t: float):
+        if not self.ok:
+            return
+        L = self.c.L
+        wag = 0.8 * math.sin(TAU * (self.cyc * t / L + self.ph[0])) + 0.2 * math.sin(TAU * (2 * self.cyc * t / L + self.ph[1]))
+        env = 0.8 + 0.2 * math.sin(TAU * (t / L + self.ph[2]))
+        th0 = math.radians(11.0) * self.amp * wag * env
+        mesh = []
+        for j in range(len(self.gy) - 1):
+            for i in range(len(self.gx) - 1):
+                xa, xb, ya, yb = self.gx[i], self.gx[i + 1], self.gy[j], self.gy[j + 1]
+                q = (*self._src(xa, ya, th0), *self._src(xa, yb, th0), *self._src(xb, yb, th0), *self._src(xb, ya, th0))
+                mesh.append(((int(round(xa)), int(round(ya)), int(round(xb)), int(round(yb))), q))
+        w, h = self.sprite.size
+        warped = self.sprite.transform((w, h), Image.MESH, mesh, resample=Image.BICUBIC)
+        out = Image.alpha_composite(self.clean.convert("RGBA"), warped).convert("RGB")
+        img.paste(out, self.box[:2])

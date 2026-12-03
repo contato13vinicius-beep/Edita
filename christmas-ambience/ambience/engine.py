@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 
 from .scene import Scene, load_scene, prepare_base
-from .effects import Ctx, Snow, TreeLights, Windows, Star, Glints, Lamps, Smoke, Sway
+from .effects import Ctx, Snow, TreeLights, Windows, Star, Glints, Lamps, Smoke, Sway, DogTail
 
 DEFAULTS = {
     # neve
@@ -40,6 +40,7 @@ class Engine:
         c = Ctx(self.W, self.H, self.L, self.fps, base, mapper, self.scene.data, self.S, seed)
         self.c = c
         self.sway = Sway(c, self.base_img)
+        self.tail = DogTail(c)
         self.lights = TreeLights(c)
         excl = [b["box"] for b in self.lights.items] if self.lights.items else []
         star = Star(c)
@@ -64,6 +65,7 @@ class Engine:
     def frame_image(self, t: float) -> Image.Image:
         img = self.base_img.copy()
         self.sway.apply(img, t)
+        self.tail.apply(img, t)
         arr = np.array(img)
         self.windows.apply(arr, t)
         self.lights.apply(arr, t)

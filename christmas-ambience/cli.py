@@ -21,12 +21,12 @@ def emit(stage, pct, msg=""):
 def default_audio():
     from ambience.synth import generate_assets, ASSETS
     generate_assets()
-    return {"music": [{"path": str(ASSETS / "teste_musicbox_noite_feliz.wav")},
-                      {"path": str(ASSETS / "teste_musicbox_jingle_bells.wav")}],
-            "music_db": -2, "xfade": 4.0, "normalize": True,
+    from ambience.compose import generate_music
+    return {"music": [{"path": str(generate_music())}],
+            "music_db": 0, "xfade": 4.0, "normalize": True,
             "ambience": [{"path": str(ASSETS / "ambiente_vento_suave.wav"), "gain_db": 0},
                          {"path": str(ASSETS / "ambiente_lareira.wav"), "gain_db": -2},
-                         {"path": str(ASSETS / "ambiente_sinos_trenos.wav"), "gain_db": -4}],
+                         {"path": str(ASSETS / "ambiente_sinos_trenos.wav"), "gain_db": -10}],
             "fade_in": 2.0, "fade_out": 3.0}
 
 
