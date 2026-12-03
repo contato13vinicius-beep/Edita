@@ -465,7 +465,7 @@ class Sway:
         u = c.u
         for s in c.scene.get("sway", []):
             kind = s["kind"]
-            amp = self.a_people if kind in ("person", "tail", "head") else self.a_decor
+            amp = self.a_people if kind in ("person", "tail", "head", "walker") else self.a_decor
             if amp <= 0:
                 continue
             pad = max(6, int(10 * u))
@@ -481,7 +481,10 @@ class Sway:
             yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
             m = (smoothstep(np.minimum(xx, w - 1 - xx) / feather) * smoothstep(np.minimum(yy, h - 1 - yy) / feather))
             mask = Image.fromarray((m * 255).astype(np.uint8), "L")
-            per = {"person": rng.uniform(3.6, 6.2), "bow": rng.uniform(3.0, 5.0), "wreath": rng.uniform(4.0, 6.5),
+            if kind == "walker":
+                per = c.rng(40 + len(self.reg)).uniform(0.95, 1.2)           # um passo duplo ≈ 1 s
+            else:
+              per = {"person": rng.uniform(3.6, 6.2), "bow": rng.uniform(3.0, 5.0), "wreath": rng.uniform(4.0, 6.5),
                    "tail": rng.uniform(0.9, 1.3), "head": rng.uniform(4.0, 6.0), "flag": rng.uniform(2.0, 3.0)}[kind]
             piv = None
             if "pivot" in s:
@@ -493,12 +496,48 @@ class Sway:
             self.reg.append(dict(kind=kind, mg=mg, box=(x0, y0, x1, y1), crop=crop, mask=mask, w=w, h=h, amp=amp, piv=piv,
                                  cyc=cycles(c.L, per), ph=ph_, scale=s.get("scale", 1.0)))
 
+    def _walk(self, img, r, t):
+        """Caminhada sutil e cíclica: balanço do tronco (pivô nos pés), quicar a cada passo e vai-e-vem alternado
+        dos pés (lado esq./dir. em oposição). Malha suave sobre o recorte com borda replicada → sem preto/recortes."""
+        c = self.c
+        w, h, mg = r["w"], r["h"], r["mg"]
+        phi = TAU * (r["cyc"] * t / c.L + r["ph"])
+        amp = r["amp"] * r["scale"] * c.S.get("walk_motion", 1.0)
+        A, Bb, D = 0.011 * h * amp, 0.0075 * h * amp, 0.013 * h * amp
+        Wp, Hp = w + 2 * mg, h + 2 * mg
+        cols, rows = 6, 12
+        xs = np.round(np.linspace(0, Wp, cols + 1)).astype(int)
+        ys = np.round(np.linspace(0, Hp, rows + 1)).astype(int)
+
+        def disp(X, Y):
+            x, y = X - mg, Y - mg
+            f = min(max(y / h, 0.0), 1.0)
+            u = min(max(x / w, 0.0), 1.0)
+            g = max(0.0, (f - 0.5) / 0.5); g = g * g * (3 - 2 * g)                      # só da cintura para baixo
+            s_ = math.tanh((u - 0.5) * 3.2)
+            dx = A * (1 - f) * math.sin(phi) + 0.35 * D * g * s_ * math.cos(phi)       # tronco balança; pés avançam/recuam
+            dy = -Bb * (0.5 - 0.5 * math.cos(2 * phi)) + D * g * s_ * math.sin(phi) * 0.9  # quica a cada passo; pé alterna
+            return dx, dy
+
+        mesh = []
+        for j in range(rows):
+            for i in range(cols):
+                q = []
+                for X, Y in ((xs[i], ys[j]), (xs[i], ys[j + 1]), (xs[i + 1], ys[j + 1]), (xs[i + 1], ys[j])):
+                    dx, dy = disp(X, Y); q += [X - dx, Y - dy]
+                mesh.append(((int(xs[i]), int(ys[j]), int(xs[i + 1]), int(ys[j + 1])), q))
+        warped = r["crop"].transform((Wp, Hp), Image.MESH, mesh, resample=Image.BICUBIC).crop((mg, mg, mg + w, mg + h))
+        img.paste(warped, r["box"][:2], r["mask"])
+
     def apply(self, img: Image.Image, t: float):
         c = self.c
         for r in self.reg:
             sn = math.sin(TAU * (r["cyc"] * t / c.L + r["ph"]))
             sn2 = math.sin(TAU * (2 * r["cyc"] * t / c.L + r["ph"] * 3.1))
             w, h, k = r["w"], r["h"], r["kind"]
+            if k == "walker":
+                self._walk(img, r, t)
+                continue
             if k == "person":
                 dx = 0.0052 * h * r["amp"] * r["scale"] * (0.85 * sn + 0.15 * sn2)   # px no topo
                 eps = 0.0012 * r["amp"] * r["scale"] * sn2
@@ -669,12 +708,12 @@ class Glows:
             yy, xx = np.mgrid[-r:r + 1, -int(r):int(r) + 1].astype(np.float32)
             d = np.hypot(xx, yy / 1.25) / r
             spr = np.exp(-(d / 0.42) ** 2) * np.clip(1 - d, 0, 1)
-            self.items.append((int(x), int(y), r, spr, cycles(c.L, rng.uniform(6, 9)), rng.random()))
+            self.items.append((int(x), int(y), r, spr, cycles(c.L, rng.uniform(6, 9)), rng.random(), np.array(g.get("color", [1.0, .92, .74]), np.float32)))
 
     def apply(self, arr, t):
-        for x, y, r, spr, cy, ph in self.items:
+        for x, y, r, spr, cy, ph, col in self.items:
             if x - r < 0 or y - r < 0 or x + r + 1 > self.c.W or y + r + 1 > self.c.H:
                 continue
             a = 0.85 + 0.15 * math.sin(TAU * (cy * t / self.c.L + ph))
             reg = arr[y - r:y + r + 1, x - r:x + r + 1]
-            reg[:] = _clipu8(reg.astype(np.float32) + (spr * a * 52 * self.amp)[..., None] * np.array([1.0, .92, .74], np.float32))
+            reg[:] = _clipu8(reg.astype(np.float32) + (spr * a * 52 * self.amp)[..., None] * col)
